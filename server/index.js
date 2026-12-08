@@ -2,7 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import express from 'express';
 import { initDb, closeDb } from './db.js';
-import { api, uploadDir } from './api.js';
+import { api } from './api.js';
+import { social } from './social.js';
+import { uploadDir } from './core.js';
 
 const app = express();
 const port = Number(process.env.PORT) || 3000;
@@ -39,6 +41,7 @@ app.use(express.urlencoded({ extended: false, limit: '1mb' }));
 app.get('/healthz', (req, res) => res.json({ ok: true }));
 app.use('/uploads', express.static(uploadDir, { maxAge: '30d', immutable: true, index: false }));
 app.use('/api', api);
+app.use('/api', social);
 
 app.use('/api', (req, res) => res.status(404).json({ error: 'Endpoint not found.' }));
 
