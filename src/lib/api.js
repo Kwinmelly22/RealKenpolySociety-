@@ -30,4 +30,11 @@ export const postForm = (path, formData, method = 'POST') =>
 
 export const remove = (path) => request(path, { method: 'DELETE' });
 
+export const removeJson = (path, body) =>
+  request(path, {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+
 export const patchForm = (path, formData) => request(path, { method: 'PATCH', body: formData });
