@@ -453,8 +453,8 @@ async function main() {
   );
 
   /* ------------------------------------------------- phase 2: private messaging */
-  const search = await bode.request('/api/chat/search?q=ada');
-  ok('chat search finds real students by nickname', search.data?.users?.some((u) => u.nickname === 'ada_nwosu') === true);
+  const chatSearch = await bode.request('/api/chat/search?q=ada');
+  ok('chat search finds real students by nickname', chatSearch.data?.users?.some((u) => u.nickname === 'ada_nwosu') === true);
 
   const conversation = await ada.request('/api/conversations', { method: 'POST', json: { nickname: 'bode_eze' } });
   eq('a conversation is opened with a real student', conversation.status, 200);
