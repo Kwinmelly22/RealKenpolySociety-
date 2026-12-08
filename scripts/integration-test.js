@@ -284,7 +284,16 @@ async function main() {
 
   /* ------------------------------------------------- feed */
   const feed = await ada.request('/api/feed?limit=2');
-  ok('feed returns posts newest first', feed.data?.items?.length === 2 && feed.data.items[0].id === videoPost.data.post.id);
+  ok('feed returns a ranked page of posts', feed.data?.items?.length === 2);
+  ok(
+    'feed reports the ranking signals it used',
+    Array.isArray(feed.data?.ranking?.signals) && feed.data.ranking.signals.includes('freshness'),
+  );
+  const newestPage = await ada.request('/api/feed?limit=20');
+  ok(
+    'the newest post is distributed into the feed',
+    newestPage.data?.items?.some((item) => item.id === videoPost.data.post.id),
+  );
   ok('feed exposes nextCursor for scrolling', typeof feed.data?.nextCursor === 'string');
   const page2 = await ada.request(`/api/feed?limit=2&cursor=${encodeURIComponent(feed.data.nextCursor)}`);
   ok('cursor pagination returns the next page', page2.data?.items?.length >= 1 && page2.data.items[0].id !== feed.data.items[0].id);
@@ -629,6 +638,151 @@ async function main() {
   eq('a student can delete their own account', deleted.status, 200);
   const afterDelete = await temp.request('/api/auth/login', { method: 'POST', json: { nickname: 'temp_student', pin: '4321' } });
   eq('a deleted account cannot log in', afterDelete.status, 401);
+
+  /* ------------------------------------------------- phase 3: sharing */
+  const shareFeed = await ada.request('/api/feed?limit=20');
+  const publicPost = shareFeed.data.items.find((item) => item.id === postId);
+  ok(
+    'public posts carry a permanent share token',
+    typeof publicPost?.shareToken === 'string' && publicPost.shareToken.length >= 8,
+    JSON.stringify(publicPost?.shareToken),
+  );
+
+  const tokenView = await bode.request(`/api/posts/by-token/${publicPost.shareToken}`);
+  eq('a shared link opens the real post', tokenView.status, 200);
+  ok('a shared link shows the real author', tokenView.data?.post?.author?.nickname === 'ada_nwosu');
+  const badToken = await bode.request('/api/posts/by-token/not-a-real-token');
+  eq('an unknown share link is rejected', badToken.status, 404);
+
+  const firstShare = await bode.request(`/api/posts/${postId}/share`, { method: 'POST', json: { channel: 'link' } });
+  eq('sharing a post succeeds', firstShare.status, 200);
+  ok(
+    'sharing returns the permanent url',
+    typeof firstShare.data?.shareUrl === 'string' && firstShare.data.shareUrl.includes('/p/'),
+    String(firstShare.data?.shareUrl),
+  );
+  const repeatShare = await bode.request(`/api/posts/${postId}/share`, { method: 'POST', json: { channel: 'link' } });
+  eq('re-sharing the same way is not double counted', repeatShare.data?.shareCount, firstShare.data?.shareCount);
+
+  const dmShare = await bode.request(`/api/posts/${postId}/share`, {
+    method: 'POST',
+    json: { channel: 'message', nickname: 'ada_nwosu' },
+  });
+  eq('a post can be shared into a private message', dmShare.status, 200);
+  ok('the private share opened a real conversation', Number.isInteger(dmShare.data?.conversationId));
+  const sharedThread = await ada.request(`/api/conversations/${dmShare.data.conversationId}/messages`);
+  ok(
+    'the recipient receives the shared post link',
+    sharedThread.data?.messages?.some((message) => String(message.body || '').includes('/p/')),
+  );
+  const afterShares = await ada.request('/api/feed?limit=20');
+  eq(
+    'share count reflects real shares only',
+    afterShares.data.items.find((item) => item.id === postId)?.shareCount,
+    2,
+  );
+
+  /* ------------------------------------- phase 3: ranking and seen state */
+  const seenRes = await ada.request('/api/posts/seen', { method: 'POST', json: { postIds: [postId] } });
+  eq('seen posts can be recorded', seenRes.status, 200);
+  const afterSeen = await ada.request('/api/feed?limit=20');
+  eq('a seen post is marked for this viewer', afterSeen.data.items.find((i) => i.id === postId)?.seen, true);
+  const bodeSeen = await bode.request('/api/feed?limit=20');
+  eq('seen state is per viewer', bodeSeen.data.items.find((i) => i.id === postId)?.seen, false);
+
+  /* ------------------------------------------- phase 3: explore sections */
+  const eventPost = await ada.request('/api/explore/items', {
+    method: 'POST',
+    json: { kind: 'event', title: 'Bori Career Fair', body: 'Meet employers', venue: 'Main hall', eventAt: '2026-02-14T10:00' },
+  });
+  eq('an event can be posted', eventPost.status, 201);
+  const events = await ada.request('/api/explore/items?kind=event');
+  const createdEvent = events.data?.items?.find((item) => item.title === 'Bori Career Fair');
+  ok('the event appears in the Events section', Boolean(createdEvent));
+  ok('the event keeps its venue', createdEvent?.venue === 'Main hall');
+
+  const marketPost = await ada.request('/api/explore/items', {
+    method: 'POST',
+    json: { kind: 'marketplace', title: 'Scientific calculator', price: '₦4,000', contact: '08100000000' },
+  });
+  eq('a marketplace listing can be posted', marketPost.status, 201);
+  const market = await ada.request('/api/explore/items?kind=marketplace');
+  eq(
+    'the listing appears with its price',
+    market.data.items.find((item) => item.title === 'Scientific calculator')?.price,
+    '₦4,000',
+  );
+
+  const gist = await bode.request('/api/explore/items', {
+    method: 'POST',
+    json: { kind: 'real-gist', body: 'Second semester lectures start Monday.' },
+  });
+  eq('a real gist can be posted', gist.status, 201);
+
+  const crush = await bode.request('/api/explore/items', {
+    method: 'POST',
+    json: { kind: 'crush', body: 'To the student in the green shirt 😅' },
+  });
+  eq('an anonymous post can be created', crush.status, 201);
+  ok('the anonymous post hides its author', crush.data?.item?.anonymous === true);
+  const crushList = await ada.request('/api/explore/items?kind=crush');
+  ok(
+    'anonymous posts never expose the real author',
+    crushList.data.items.length >= 1 && crushList.data.items.every((item) => item.author?.nickname === 'anonymous'),
+  );
+
+  const ownerUpdate = await ada.request('/api/explore/items', {
+    method: 'POST',
+    json: { kind: 'school-update', title: 'Semester registration', body: 'The portal opens on Monday.' },
+  });
+  eq('school updates are restricted to the platform owner', ownerUpdate.status, adaIsOwner ? 201 : 403);
+  const studentUpdate = await bode.request('/api/explore/items', {
+    method: 'POST',
+    json: { kind: 'school-update', title: 'Fake notice', body: 'Not a real notice' },
+  });
+  eq('a normal student cannot publish school updates', studentUpdate.status, 403);
+
+  const removedItem = await ada.request(`/api/explore/items/${createdEvent.id}`, { method: 'DELETE' });
+  eq('a student can remove their own explore post', removedItem.status, 200);
+  const otherDelete = await bode.request(`/api/explore/items/${crush.data.item.id}`, { method: 'DELETE' });
+  eq("a student cannot delete another student's explore post", otherDelete.status, 403);
+
+  /* -------------------------------------------------- phase 3: Bori map */
+  const mapConfig = await ada.request('/api/map/config');
+  ok(
+    'the map is centred on Bori town',
+    Math.abs(mapConfig.data?.center?.lat - 4.6748) < 0.05 && Math.abs(mapConfig.data?.center?.lng - 7.3656) < 0.05,
+    JSON.stringify(mapConfig.data?.center),
+  );
+  ok(
+    'the map is restricted to Bori bounds',
+    mapConfig.data?.bbox?.minLat > 4.5 &&
+      mapConfig.data.bbox.maxLat < 4.9 &&
+      mapConfig.data.bbox.minLng > 7.2 &&
+      mapConfig.data.bbox.maxLng < 7.6,
+    JSON.stringify(mapConfig.data?.bbox),
+  );
+  ok('the map uses OpenStreetMap data', /openstreetmap/i.test(mapConfig.data?.provider || ''), String(mapConfig.data?.provider));
+
+  const landmarkList = await ada.request('/api/landmarks');
+  ok(
+    'landmarks carry real coordinates inside Bori',
+    landmarkList.data.landmarks.length >= 8 &&
+      landmarkList.data.landmarks.every((l) => l.lat > 4.5 && l.lat < 4.9 && l.lng > 7.2 && l.lng < 7.6),
+    String(landmarkList.data.landmarks.length),
+  );
+  const studentLandmark = await bode.request('/api/landmarks', {
+    method: 'POST',
+    json: { name: 'Test place', category: 'Landmark', lat: 4.674, lng: 7.366 },
+  });
+  eq('only the owner can add map places', studentLandmark.status, adaIsOwner ? 201 : 403);
+  if (adaIsOwner) {
+    const placeId = studentLandmark.data.landmark.id;
+    const edited = await ada.request(`/api/landmarks/${placeId}`, { method: 'PATCH', json: { name: 'Test place edited' } });
+    eq('the owner can edit a map place', edited.status, 200);
+    const removedPlace = await ada.request(`/api/landmarks/${placeId}`, { method: 'DELETE' });
+    eq('the owner can remove a map place', removedPlace.status, 200);
+  }
 
   /* ------------------------------------------------- SPA + security headers */
   const shell = await fetch(`${BASE}/`);
