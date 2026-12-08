@@ -318,11 +318,11 @@ async function main() {
   const emptyStory = await ada.request('/api/stories', { method: 'POST', form: new FormData() });
   eq('empty story is rejected', emptyStory.status, 400);
 
-  const mixedForm = new FormData();
-  mixedForm.set('kind', 'text');
-  mixedForm.set('text', 'text plus media');
-  mixedForm.append('media', new Blob([PNG], { type: 'image/png' }), 'mixed.png');
-  const mixedStory = await ada.request('/api/stories', { method: 'POST', form: mixedForm });
+  const mixedStoryForm = new FormData();
+  mixedStoryForm.set('kind', 'text');
+  mixedStoryForm.set('text', 'text plus media');
+  mixedStoryForm.append('media', new Blob([PNG], { type: 'image/png' }), 'mixed.png');
+  const mixedStory = await ada.request('/api/stories', { method: 'POST', form: mixedStoryForm });
   eq('a story cannot mix text and media', mixedStory.status, 400);
 
   const videoStoryForm = new FormData();
