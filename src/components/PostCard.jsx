@@ -1,8 +1,11 @@
 import { useState } from 'react';
 import Avatar from './Avatar.jsx';
+import SmartVideo from './SmartVideo.jsx';
+import ShareMenu from './ShareMenu.jsx';
 import { get, postJson, remove } from '../lib/api.js';
 import { formatCount, timeAgo } from '../lib/format.js';
 import { CommentIcon, GlobeIcon, HeartIcon, SendIcon, TrashIcon } from './icons.jsx';
+import { CrownIcon } from './icons-extra.jsx';
 
 function MediaBlock({ post }) {
   const images = post.media.filter((item) => item.kind === 'image');
@@ -11,7 +14,11 @@ function MediaBlock({ post }) {
   if (video) {
     return (
       <div className="post-video">
-        <video src={video.url} controls playsInline preload="metadata" />
+        <SmartVideo
+          src={video.url}
+          poster={video.posterUrl || video.poster || undefined}
+          caption={post.content || ''}
+        />
       </div>
     );
   }
@@ -33,6 +40,8 @@ export default function PostCard({ post, viewer, onDeleted, onOpenProfile }) {
   const [likeCount, setLikeCount] = useState(post.likeCount);
   const [comments, setComments] = useState(post.comments || []);
   const [commentCount, setCommentCount] = useState(post.commentCount);
+  const [shareCount, setShareCount] = useState(post.shareCount ?? 0);
+  const [sharing, setSharing] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [likeBusy, setLikeBusy] = useState(false);
   const [draft, setDraft] = useState('');
@@ -41,6 +50,7 @@ export default function PostCard({ post, viewer, onDeleted, onOpenProfile }) {
   const [error, setError] = useState('');
 
   const isMine = Boolean(viewer && post.author && viewer.id === post.author.id);
+  const isOfficial = Boolean(post.author?.isOwner);
 
   async function toggleLike() {
     if (likeBusy) return;
@@ -111,12 +121,20 @@ export default function PostCard({ post, viewer, onDeleted, onOpenProfile }) {
   const visibleComments = expanded ? comments : comments.slice(-2);
 
   return (
-    <article className="card post-card">
+    <article className={`card post-card ${isOfficial ? 'is-official' : ''}`.trim()}>
       <header className="post-head">
         <button type="button" className="post-author" onClick={() => onOpenProfile?.(post.author.nickname)}>
           <Avatar user={post.author} size={42} />
           <span className="post-author-text">
-            <strong>{post.author.fullName}</strong>
+            <strong>
+              {post.author.fullName}
+              {isOfficial ? (
+                <span className="official-tag" title="Owner of Real Kenpoly Society">
+                  <CrownIcon size={12} />
+                  Official
+                </span>
+              ) : null}
+            </strong>
             <small>
               @{post.author.nickname} · {post.author.level}
             </small>
@@ -143,9 +161,14 @@ export default function PostCard({ post, viewer, onDeleted, onOpenProfile }) {
 
       <div className="post-stats">
         <span>{formatCount(likeCount)} like{likeCount === 1 ? '' : 's'}</span>
-        <button type="button" className="link-btn" onClick={toggleComments}>
-          {formatCount(commentCount)} comment{commentCount === 1 ? '' : 's'}
-        </button>
+        <div className="post-stats-right">
+          <button type="button" className="link-btn" onClick={toggleComments}>
+            {formatCount(commentCount)} comment{commentCount === 1 ? '' : 's'}
+          </button>
+          <span className="post-stat-share">
+            {formatCount(shareCount)} share{shareCount === 1 ? '' : 's'}
+          </span>
+        </div>
       </div>
 
       <div className="post-actions">
@@ -156,6 +179,12 @@ export default function PostCard({ post, viewer, onDeleted, onOpenProfile }) {
         <button type="button" className="post-action" onClick={toggleComments}>
           <CommentIcon size={20} />
           Comment
+        </button>
+        <button type="button" className="post-action" onClick={() => setSharing(true)}>
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
+            <path d="M18 16.08a2.9 2.9 0 0 0-1.9.72l-6.9-4.02a3.4 3.4 0 0 0 0-1.56l6.82-3.98A2.98 2.98 0 1 0 15 5c0 .18.02.35.05.52L8.2 9.5a3 3 0 1 0 0 5l6.88 4a2.99 2.99 0 1 0 2.92-2.42z" />
+          </svg>
+          Share
         </button>
       </div>
 
@@ -192,6 +221,15 @@ export default function PostCard({ post, viewer, onDeleted, onOpenProfile }) {
             </button>
           </form>
         </div>
+      ) : null}
+
+      {sharing ? (
+        <ShareMenu
+          post={post}
+          viewer={viewer}
+          onClose={() => setSharing(false)}
+          onShared={(count) => setShareCount(count)}
+        />
       ) : null}
     </article>
   );
