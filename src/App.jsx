@@ -115,7 +115,7 @@ export default function App() {
   } else if (path === '/profile') {
     page = (
       <ProfilePage
-        viewer={user}
+        user={user}
         nickname={user.nickname}
         meta={meta}
         onUserUpdate={setUser}
@@ -125,7 +125,7 @@ export default function App() {
   } else if (profileMatch) {
     page = (
       <ProfilePage
-        viewer={user}
+        user={user}
         nickname={decodeURIComponent(profileMatch[1])}
         meta={meta}
         onUserUpdate={setUser}
@@ -149,9 +149,9 @@ export default function App() {
       />
     );
   } else if (path === '/group') {
-    page = <GroupPage viewer={user} navigate={navigate} />;
+    page = <GroupPage user={user} navigate={navigate} />;
   } else if (postMatch) {
-    page = <PostPage viewer={user} postId={Number(postMatch[1])} navigate={navigate} />;
+    page = <PostPage user={user} postId={Number(postMatch[1])} navigate={navigate} />;
   } else {
     page = (
       <div className="card empty-state">
