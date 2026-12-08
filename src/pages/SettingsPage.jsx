@@ -3,7 +3,8 @@ import Avatar from '../components/Avatar.jsx';
 import Confirm from '../components/Confirm.jsx';
 import { get, patchForm, postJson, remove, removeJson } from '../lib/api.js';
 import { refreshBadges } from '../lib/live.js';
-import { CrownIcon, MoonIcon, SunIcon, TrashIcon } from '../components/icons-extra.jsx';
+import { CrownIcon, MoonIcon, SunIcon } from '../components/icons-extra.jsx';
+import { TrashIcon } from '../components/icons.jsx';
 
 export default function SettingsPage({ user, meta, navigate, onUserUpdate, onLogout }) {
   const departments = meta?.departments || [];
