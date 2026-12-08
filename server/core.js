@@ -128,6 +128,8 @@ export const POST_SELECT = `
          ${AUTHOR_COLUMNS},
          (SELECT count(*)::int FROM post_likes l WHERE l.post_id = p.id) AS like_count,
          (SELECT count(*)::int FROM comments c WHERE c.post_id = p.id) AS comment_count,
+         (SELECT count(*)::int FROM post_shares s WHERE s.post_id = p.id) AS share_count,
+         p.share_token,
          EXISTS (SELECT 1 FROM post_likes l WHERE l.post_id = p.id AND l.user_id = $1) AS liked_by_me
   FROM posts p
   JOIN users u ON u.id = p.user_id`;
@@ -137,7 +139,7 @@ export async function hydratePosts(rows) {
   const ids = rows.map((row) => row.id);
   const [media, comments] = await Promise.all([
     q(
-      `SELECT post_id, kind, url FROM post_media
+      `SELECT post_id, kind, url, poster_url FROM post_media
        WHERE post_id = ANY($1::int[]) ORDER BY position ASC, id ASC`,
       [ids]
     ),
@@ -153,7 +155,7 @@ export async function hydratePosts(rows) {
   const mediaByPost = new Map();
   for (const item of media.rows) {
     if (!mediaByPost.has(item.post_id)) mediaByPost.set(item.post_id, []);
-    mediaByPost.get(item.post_id).push({ kind: item.kind, url: item.url });
+    mediaByPost.get(item.post_id).push({ kind: item.kind, url: item.url, posterUrl: item.poster_url || null });
   }
   const commentsByPost = new Map();
   for (const item of comments.rows) {
@@ -169,6 +171,8 @@ export async function hydratePosts(rows) {
     groupId: row.group_id || null,
     likeCount: row.like_count ?? 0,
     commentCount: row.comment_count ?? 0,
+    shareCount: row.share_count ?? 0,
+    shareToken: row.share_token || null,
     likedByMe: Boolean(row.liked_by_me),
     author: mapAuthor(row),
     media: mediaByPost.get(row.id) || [],
