@@ -1,10 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
 import { get, postJson } from './lib/api.js';
+import { startLive, stopLive } from './lib/live.js';
 import AuthPage from './pages/AuthPage.jsx';
 import HomePage from './pages/HomePage.jsx';
 import ExplorePage from './pages/ExplorePage.jsx';
 import MapPage from './pages/MapPage.jsx';
 import ProfilePage from './pages/ProfilePage.jsx';
+import MessagesPage from './pages/MessagesPage.jsx';
+import NotificationsPage from './pages/NotificationsPage.jsx';
+import SettingsPage from './pages/SettingsPage.jsx';
+import GroupPage from './pages/GroupPage.jsx';
+import PostPage from './pages/PostPage.jsx';
 import Shell from './components/Shell.jsx';
 
 export default function App() {
@@ -38,6 +44,20 @@ export default function App() {
     return () => window.removeEventListener('popstate', onPop);
   }, []);
 
+  // Appearance is stored on the student account and applied to the whole app.
+  useEffect(() => {
+    const theme = user && user.theme === 'dark' ? 'dark' : 'light';
+    document.documentElement.dataset.theme = theme;
+    document.documentElement.style.colorScheme = theme;
+  }, [user?.theme]);
+
+  // One shared realtime stream for message/notification badges and presence.
+  useEffect(() => {
+    if (!user?.id) return undefined;
+    startLive();
+    return () => stopLive();
+  }, [user?.id]);
+
   const navigate = useCallback((next) => {
     const target = next || '/';
     if (target === window.location.pathname) {
@@ -55,19 +75,17 @@ export default function App() {
     } catch {
       /* cookie is cleared server-side on success; ignore network errors */
     }
+    stopLive();
     setUser(null);
     window.history.pushState({}, '', '/');
     setPath('/');
   }, []);
 
-  const handleAuthed = useCallback(
-    (nextUser) => {
-      setUser(nextUser);
-      window.history.pushState({}, '', '/');
-      setPath('/');
-    },
-    [],
-  );
+  const handleAuthed = useCallback((nextUser) => {
+    setUser(nextUser);
+    window.history.pushState({}, '', '/');
+    setPath('/');
+  }, []);
 
   if (user === undefined) {
     return (
@@ -84,6 +102,8 @@ export default function App() {
   }
 
   const profileMatch = path.match(/^\/u\/([^/]+)\/?$/);
+  const threadMatch = path.match(/^\/messages\/(\d+)\/?$/);
+  const postMatch = path.match(/^\/post\/(\d+)\/?$/);
   let page = null;
 
   if (path === '/' || path === '') {
@@ -93,7 +113,15 @@ export default function App() {
   } else if (path === '/map') {
     page = <MapPage meta={meta} />;
   } else if (path === '/profile') {
-    page = <ProfilePage viewer={user} nickname={user.nickname} meta={meta} onUserUpdate={setUser} navigate={navigate} />;
+    page = (
+      <ProfilePage
+        viewer={user}
+        nickname={user.nickname}
+        meta={meta}
+        onUserUpdate={setUser}
+        navigate={navigate}
+      />
+    );
   } else if (profileMatch) {
     page = (
       <ProfilePage
@@ -104,6 +132,26 @@ export default function App() {
         navigate={navigate}
       />
     );
+  } else if (path === '/messages') {
+    page = <MessagesPage viewer={user} navigate={navigate} conversationId={null} />;
+  } else if (threadMatch) {
+    page = <MessagesPage viewer={user} navigate={navigate} conversationId={Number(threadMatch[1])} />;
+  } else if (path === '/notifications') {
+    page = <NotificationsPage viewer={user} navigate={navigate} />;
+  } else if (path === '/settings') {
+    page = (
+      <SettingsPage
+        user={user}
+        meta={meta}
+        navigate={navigate}
+        onUserUpdate={setUser}
+        onLogout={handleLogout}
+      />
+    );
+  } else if (path === '/group') {
+    page = <GroupPage viewer={user} navigate={navigate} />;
+  } else if (postMatch) {
+    page = <PostPage viewer={user} postId={Number(postMatch[1])} navigate={navigate} />;
   } else {
     page = (
       <div className="card empty-state">
