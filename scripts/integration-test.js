@@ -115,7 +115,7 @@ function registerForm(overrides = {}) {
   const fields = {
     fullName: 'Ada Nwosu',
     nickname: 'ada_nwosu',
-    department: 'Computer Science Technology',
+    department: 'Computer Science',
     level: 'ND2',
     pin: '4821',
     confirmPin: '4821',
@@ -197,7 +197,7 @@ async function main() {
 
   const login = await ada.request('/api/auth/login', { method: 'POST', json: { nickname: 'ada_nwosu', pin: '4821' } });
   eq('returning student logs in with nickname + PIN', login.status, 200);
-  ok('login returns the stored account', login.data?.user?.department === 'Computer Science Technology');
+  ok('login returns the stored account', login.data?.user?.department === 'Computer Science');
 
   const anonPost = await new Client('anon').request('/api/posts', { method: 'POST', form: (() => { const f = new FormData(); f.set('content', 'no auth'); return f; })() });
   eq('posting requires authentication', anonPost.status, 401);
@@ -293,7 +293,7 @@ async function main() {
   const target = fullFeed.data.items.find((item) => item.id === postId);
   ok('feed includes like and comment state for the viewer', target?.likedByMe === true && target?.commentCount === 1);
   ok('feed includes embedded comments', Array.isArray(target?.comments) && target.comments.length === 1);
-  ok('feed carries author profile info', target?.author?.department === 'Computer Science Technology' && target.author.level === 'ND2');
+  ok('feed carries author profile info', target?.author?.department === 'Computer Science' && target.author.level === 'ND2');
 
   const authorFeed = await ada.request('/api/feed?author=ada_nwosu');
   ok('feed can be filtered by author', authorFeed.data?.items?.length === 3, String(authorFeed.data?.items?.length));
@@ -344,7 +344,7 @@ async function main() {
   ok('student search finds the account', search.data?.users?.some((u) => u.nickname === 'ada_nwosu'));
 
   const filtered = await bode.request('/api/users?department=Computer%20Science%20Technology');
-  ok('department filter works', filtered.data?.users?.every((u) => u.department === 'Computer Science Technology'));
+  ok('department filter works', filtered.data?.users?.every((u) => u.department === 'Computer Science'));
 
   const patch = await (async () => {
     const form = new FormData();
