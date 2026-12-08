@@ -648,10 +648,10 @@ async function main() {
     JSON.stringify(publicPost?.shareToken),
   );
 
-  const tokenView = await bode.request(`/api/posts/by-token/${publicPost.shareToken}`);
+  const tokenView = await bode.request(`/api/posts/token/${publicPost.shareToken}`);
   eq('a shared link opens the real post', tokenView.status, 200);
   ok('a shared link shows the real author', tokenView.data?.post?.author?.nickname === 'ada_nwosu');
-  const badToken = await bode.request('/api/posts/by-token/not-a-real-token');
+  const badToken = await bode.request('/api/posts/token/not-a-real-token');
   eq('an unknown share link is rejected', badToken.status, 404);
 
   const firstShare = await bode.request(`/api/posts/${postId}/share`, { method: 'POST', json: { channel: 'link' } });
@@ -744,7 +744,8 @@ async function main() {
 
   const removedItem = await ada.request(`/api/explore/items/${createdEvent.id}`, { method: 'DELETE' });
   eq('a student can remove their own explore post', removedItem.status, 200);
-  const otherDelete = await bode.request(`/api/explore/items/${crush.data.item.id}`, { method: 'DELETE' });
+  const adaListing = market.data.items.find((item) => item.title === 'Scientific calculator');
+  const otherDelete = await bode.request(`/api/explore/items/${adaListing.id}`, { method: 'DELETE' });
   eq("a student cannot delete another student's explore post", otherDelete.status, 403);
 
   /* -------------------------------------------------- phase 3: Bori map */
@@ -775,9 +776,14 @@ async function main() {
     method: 'POST',
     json: { name: 'Test place', category: 'Landmark', lat: 4.674, lng: 7.366 },
   });
-  eq('only the owner can add map places', studentLandmark.status, adaIsOwner ? 201 : 403);
+  eq('a normal student cannot add map places', studentLandmark.status, 403);
   if (adaIsOwner) {
-    const placeId = studentLandmark.data.landmark.id;
+    const ownerPlace = await ada.request('/api/landmarks', {
+      method: 'POST',
+      json: { name: 'Owner place', category: 'Landmark', lat: 4.675, lng: 7.367 },
+    });
+    eq('the owner can add a verified map place', ownerPlace.status, 201);
+    const placeId = ownerPlace.data.landmark.id;
     const edited = await ada.request(`/api/landmarks/${placeId}`, { method: 'PATCH', json: { name: 'Test place edited' } });
     eq('the owner can edit a map place', edited.status, 200);
     const removedPlace = await ada.request(`/api/landmarks/${placeId}`, { method: 'DELETE' });
