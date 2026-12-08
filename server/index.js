@@ -4,6 +4,7 @@ import express from 'express';
 import { initDb, closeDb } from './db.js';
 import { api } from './api.js';
 import { social } from './social.js';
+import { phase3 } from './phase3.js';
 import { uploadDir } from './core.js';
 
 const app = express();
@@ -40,6 +41,7 @@ app.use(express.urlencoded({ extended: false, limit: '1mb' }));
 
 app.get('/healthz', (req, res) => res.json({ ok: true }));
 app.use('/uploads', express.static(uploadDir, { maxAge: '30d', immutable: true, index: false }));
+app.use('/api', phase3);
 app.use('/api', api);
 app.use('/api', social);
 
