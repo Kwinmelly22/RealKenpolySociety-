@@ -3,8 +3,8 @@ import Avatar from './Avatar.jsx';
 import Modal from './Modal.jsx';
 import StoryViewer from './StoryViewer.jsx';
 import { get, postForm } from '../lib/api.js';
-import { PlusIcon } from './icons.jsx';
-import { CameraIcon, CrownIcon, TextIcon, VideoIcon } from './icons-extra.jsx';
+import { CameraIcon, PlusIcon, VideoIcon } from './icons.jsx';
+import { CrownIcon, TextIcon } from './icons-extra.jsx';
 
 const FALLBACK_BACKGROUNDS = ['#0b6b3a', '#1d4ed8', '#b91c1c', '#7c3aed', '#0f766e', '#b45309'];
 
