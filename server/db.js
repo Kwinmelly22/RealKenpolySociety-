@@ -179,11 +179,60 @@ CREATE TABLE IF NOT EXISTS group_announcements (
 CREATE INDEX IF NOT EXISTS group_announcements_group_idx ON group_announcements (group_id, created_at DESC);
 `;
 
+// Phase 3 additions. Idempotent, additive only: no Phase 1/2 table, column or
+// row is dropped, so existing accounts, posts, messages and groups survive.
+const PHASE3 = `
+ALTER TABLE posts ADD COLUMN IF NOT EXISTS share_token TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS posts_share_token_idx ON posts (share_token);
+
+ALTER TABLE post_media ADD COLUMN IF NOT EXISTS poster_url TEXT;
+ALTER TABLE stories ADD COLUMN IF NOT EXISTS poster_url TEXT;
+
+CREATE TABLE IF NOT EXISTS post_shares (
+  id SERIAL PRIMARY KEY,
+  post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  channel TEXT NOT NULL DEFAULT 'link',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS post_shares_once_idx ON post_shares (post_id, user_id, channel);
+
+CREATE TABLE IF NOT EXISTS post_views (
+  post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  seen_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (post_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS post_views_user_idx ON post_views (user_id, seen_at DESC);
+
+CREATE TABLE IF NOT EXISTS explore_items (
+  id SERIAL PRIMARY KEY,
+  kind TEXT NOT NULL,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  title TEXT NOT NULL DEFAULT '',
+  body TEXT NOT NULL DEFAULT '',
+  venue TEXT,
+  event_at TIMESTAMPTZ,
+  price TEXT,
+  contact TEXT,
+  image_url TEXT,
+  anonymous BOOLEAN NOT NULL DEFAULT false,
+  official BOOLEAN NOT NULL DEFAULT false,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS explore_items_kind_idx ON explore_items (kind, created_at DESC);
+
+ALTER TABLE landmarks ADD COLUMN IF NOT EXISTS verified BOOLEAN NOT NULL DEFAULT true;
+ALTER TABLE landmarks ADD COLUMN IF NOT EXISTS created_by INTEGER;
+ALTER TABLE landmarks ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now();
+`;
+
 let ready = null;
 
 async function migrate() {
   await db.exec(SCHEMA);
   await db.exec(PHASE2);
+  await db.exec(PHASE3);
 
   // Resolve the platform owner once, without disturbing other accounts.
   const ownerNickname = (process.env.OWNER_NICKNAME || '').trim().toLowerCase();
@@ -219,6 +268,15 @@ async function migrate() {
      WHERE u.deleted_at IS NULL
        AND NOT EXISTS (SELECT 1 FROM group_members m WHERE m.user_id = u.id)
      ON CONFLICT (user_id) DO NOTHING`
+  );
+
+  // Every existing post gets a permanent, unique share token (backfill once).
+  await db.query(
+    `UPDATE posts SET share_token = substr(md5(random()::text || id::text || clock_timestamp()::text), 1, 14)
+     WHERE share_token IS NULL`
+  );
+  await db.query(
+    `CREATE UNIQUE INDEX IF NOT EXISTS posts_share_token_idx ON posts (share_token)`
   );
 
   // Housekeeping for expired stories and sessions.
