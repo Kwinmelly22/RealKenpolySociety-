@@ -5,7 +5,7 @@ import { CloseIcon, GlobeIcon, PhotoIcon, VideoIcon } from './icons.jsx';
 
 const MAX_PHOTOS = 5;
 
-export default function Composer({ user, onCreated }) {
+export default function Composer({ user, onCreated, endpoint = '/posts' }) {
   const [text, setText] = useState('');
   const [photos, setPhotos] = useState([]);
   const [video, setVideo] = useState(null);
@@ -91,7 +91,7 @@ export default function Composer({ user, onCreated }) {
       form.append('content', content);
       photos.forEach((photo) => form.append('media', photo.file));
       if (video) form.append('media', video.file);
-      const data = await postForm('/posts', form);
+      const data = await postForm(endpoint, form);
       reset();
       onCreated?.(data.post);
     } catch (err) {
