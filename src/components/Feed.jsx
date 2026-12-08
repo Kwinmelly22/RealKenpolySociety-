@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import PostCard from './PostCard.jsx';
-import { get } from '../lib/api.js';
+import { get, postJson } from '../lib/api.js';
 
 export default function Feed({ viewer, author = null, refreshToken = 0, onOpenProfile, emptyMessage }) {
   const [items, setItems] = useState([]);
@@ -11,6 +11,7 @@ export default function Feed({ viewer, author = null, refreshToken = 0, onOpenPr
   const cursorRef = useRef(null);
   const loadingRef = useRef(false);
   const sentinelRef = useRef(null);
+  const seenRef = useRef(new Set());
 
   const load = useCallback(
     async (reset) => {
@@ -26,6 +27,14 @@ export default function Feed({ viewer, author = null, refreshToken = 0, onOpenPr
         setItems((prev) => (reset ? data.items : [...prev, ...data.items]));
         cursorRef.current = data.nextCursor;
         setCursor(data.nextCursor);
+
+        // Record which posts this student has actually been shown, so the
+        // ranking stops repeating them and the feed stays balanced.
+        const fresh = (data.items || []).map((item) => item.id).filter((id) => !seenRef.current.has(id));
+        fresh.forEach((id) => seenRef.current.add(id));
+        if (fresh.length) {
+          postJson('/feed/seen', { postIds: fresh }).catch(() => {});
+        }
       } catch (err) {
         setError(err.message);
       } finally {
