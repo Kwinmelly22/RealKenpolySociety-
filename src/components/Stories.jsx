@@ -8,6 +8,27 @@ import { CrownIcon, TextIcon } from './icons-extra.jsx';
 
 const FALLBACK_BACKGROUNDS = ['#0b6b3a', '#1d4ed8', '#b91c1c', '#7c3aed', '#0f766e', '#b45309'];
 
+/** The card preview for one story: real content, never a decorative placeholder. */
+function StoryPreview({ story }) {
+  if (story.kind === 'photo' && story.mediaUrl) {
+    return <img src={story.mediaUrl} alt="" loading="lazy" />;
+  }
+  if (story.kind === 'video') {
+    // Show the stored poster frame (or the video's own first frame) instead of
+    // playing anything: previews must never autoplay.
+    if (story.posterUrl) return <img src={story.posterUrl} alt="" loading="lazy" />;
+    if (story.videoUrl) {
+      return <video src={`${story.videoUrl}#t=0.1`} muted playsInline preload="metadata" aria-hidden="true" />;
+    }
+    return <span className="story-card-empty">Video</span>;
+  }
+  return (
+    <span className="story-card-text" style={{ background: story.background || 'var(--brand)' }}>
+      {story.text}
+    </span>
+  );
+}
+
 export default function Stories({ user }) {
   const [groups, setGroups] = useState([]);
   const [backgrounds, setBackgrounds] = useState(FALLBACK_BACKGROUNDS);
@@ -122,7 +143,7 @@ export default function Stories({ user }) {
       prev.map((group) => ({
         ...group,
         stories: group.stories.map((story) => (story.id === storyId ? { ...story, seen: true } : story)),
-      }))
+      })),
     );
     fetch(`/api/stories/${storyId}/seen`, { method: 'POST', credentials: 'same-origin' }).catch(() => {});
   };
@@ -141,14 +162,9 @@ export default function Stories({ user }) {
       </div>
 
       <div className="story-row">
-        <button
-          type="button"
-          className="story-card story-card-create"
-          onClick={openCreate}
-          aria-label="Add a story"
-        >
+        <button type="button" className="story-card story-card-create" onClick={openCreate} aria-label="Add a story">
           <span className="story-create-cover">
-            <Avatar user={user} size={42} ring />
+            <Avatar user={user} size={44} ring />
           </span>
           <span className="story-create-foot">
             <span className="story-create-plus">
@@ -175,31 +191,31 @@ export default function Stories({ user }) {
             <button
               key={group.user.id || group.user.nickname}
               type="button"
-              className={`story-card ${unseen ? 'is-unseen' : ''}`.trim()}
+              className={`story-card ${unseen ? 'is-unseen' : 'is-seen'}`}
               onClick={() => setViewerIndex(index)}
               aria-label={`View ${group.isMine ? 'your' : `${group.user.fullName}'s`} story`}
             >
               <span className="story-card-media">
-                {first.kind === 'photo' && first.mediaUrl ? (
-                  <img src={first.mediaUrl} alt="" loading="lazy" />
-                ) : null}
-                {first.kind === 'video' && first.videoUrl ? (
-                  <video src={first.videoUrl} muted playsInline preload="metadata" />
+                <StoryPreview story={first} />
+                {first.kind === 'video' ? (
+                  <span className="story-card-kind" aria-hidden="true">
+                    <VideoIcon size={12} />
+                  </span>
                 ) : null}
                 {first.kind === 'text' ? (
-                  <span className="story-card-text" style={{ background: first.background || 'var(--brand)' }}>
-                    {first.text}
+                  <span className="story-card-kind" aria-hidden="true">
+                    <TextIcon size={12} />
                   </span>
                 ) : null}
               </span>
 
-              {group.stories.length > 1 ? (
-                <span className="story-card-count">{group.stories.length}</span>
-              ) : null}
+              {group.stories.length > 1 ? <span className="story-card-count">{group.stories.length}</span> : null}
 
               <span className="story-card-owner">
-                <Avatar user={group.user} size={24} />
-                <span>
+                <span className={`story-card-avatar ${unseen ? 'is-unseen' : ''}`.trim()}>
+                  <Avatar user={group.user} size={26} />
+                </span>
+                <span className="story-card-name">
                   {ownerName}
                   {group.user.isOwner ? <CrownIcon size={11} /> : null}
                 </span>
@@ -210,7 +226,13 @@ export default function Stories({ user }) {
       </div>
 
       {creating ? (
-        <Modal title="Create a story" onClose={() => { resetDraft(); setCreating(false); }}>
+        <Modal
+          title="Create a story"
+          onClose={() => {
+            resetDraft();
+            setCreating(false);
+          }}
+        >
           <form className="story-form" onSubmit={publish}>
             {!mode ? (
               <div className="story-choices">
@@ -224,7 +246,14 @@ export default function Stories({ user }) {
                   <strong>Video</strong>
                   <small>One video</small>
                 </button>
-                <button type="button" className="story-choice" onClick={() => { setMode('text'); setFormError(''); }}>
+                <button
+                  type="button"
+                  className="story-choice"
+                  onClick={() => {
+                    setMode('text');
+                    setFormError('');
+                  }}
+                >
                   <TextIcon size={22} />
                   <strong>Text</strong>
                   <small>Words only</small>
