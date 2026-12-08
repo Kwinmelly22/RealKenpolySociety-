@@ -222,6 +222,16 @@ CREATE TABLE IF NOT EXISTS explore_items (
 );
 CREATE INDEX IF NOT EXISTS explore_items_kind_idx ON explore_items (kind, created_at DESC);
 
+CREATE TABLE IF NOT EXISTS landmarks (
+  id SERIAL PRIMARY KEY,
+  name TEXT NOT NULL,
+  category TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  lat DOUBLE PRECISION NOT NULL,
+  lng DOUBLE PRECISION NOT NULL,
+  slug TEXT
+);
+
 ALTER TABLE landmarks ADD COLUMN IF NOT EXISTS verified BOOLEAN NOT NULL DEFAULT true;
 ALTER TABLE landmarks ADD COLUMN IF NOT EXISTS created_by INTEGER;
 ALTER TABLE landmarks ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now();
