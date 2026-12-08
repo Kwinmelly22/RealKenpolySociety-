@@ -18,7 +18,7 @@ export default function PostPage({ user, postId, token, navigate }) {
     setError('');
     setRestricted(false);
     try {
-      const data = token ? await get(`/posts/by-token/${encodeURIComponent(token)}`) : await get(`/posts/${postId}`);
+      const data = token ? await get(`/posts/token/${encodeURIComponent(token)}`) : await get(`/posts/${postId}`);
       setPost(data.post);
     } catch (err) {
       if (err.status === 403 || /private|restricted|member|access/i.test(err.message)) setRestricted(true);
