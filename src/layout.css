@@ -1,0 +1,634 @@
+/* =========================================================================
+   Real Kenpoly Society — authoritative shell & home layout layer.
+   Imported last so it is the single source of truth for page structure.
+   One navigation surface per viewport:
+     - mobile/tablet: fixed bottom nav (Home | Explore | Bori Map | Profile)
+     - desktop:       left side rail, bottom nav hidden
+   ========================================================================= */
+
+:root {
+  --shell-max: 1080px;
+  --gutter: 16px;
+  --nav-h: 58px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+body {
+  margin: 0;
+  overflow-x: hidden;
+}
+
+img,
+video,
+svg {
+  max-width: 100%;
+}
+
+/* ---------- Shell ---------- */
+
+.app-shell {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom));
+}
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  flex: none;
+}
+
+.topbar-inner {
+  width: 100%;
+  max-width: var(--shell-max);
+  margin: 0 auto;
+  padding: 0 var(--gutter);
+  min-height: var(--topbar-h);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.brand {
+  flex: none;
+  min-width: 0;
+}
+
+.brand-text {
+  min-width: 0;
+}
+
+.topbar-search {
+  flex: 1 1 180px;
+  min-width: 0;
+  max-width: 360px;
+}
+
+.topbar-actions {
+  margin-left: auto;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: nowrap;
+}
+
+.topbar-actions .icon-btn {
+  flex: none;
+  width: 40px;
+  height: 40px;
+}
+
+.icon-btn {
+  position: relative;
+}
+
+.count-badge {
+  position: absolute;
+  top: 0;
+  right: 0;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #d92d20;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 17px;
+  text-align: center;
+  box-shadow: 0 0 0 2px #fff;
+}
+
+.topbar-profile {
+  flex: none;
+}
+
+/* ---------- Layout grid ---------- */
+
+.layout {
+  flex: 1 0 auto;
+  width: 100%;
+  max-width: var(--shell-max);
+  margin: 0 auto;
+  padding: 14px var(--gutter) 22px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.main-col {
+  min-width: 0;
+  display: grid;
+  gap: 14px;
+}
+
+.page {
+  min-width: 0;
+  display: grid;
+  gap: 14px;
+}
+
+.page > *,
+.main-col > * {
+  min-width: 0;
+}
+
+/* Desktop side rail is the only nav there; hidden on small screens. */
+.side-nav {
+  display: none;
+}
+
+.rail {
+  display: none;
+}
+
+/* ---------- Bottom navigation (mobile / tablet) ---------- */
+
+.bottom-nav {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 70;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  height: calc(var(--nav-h) + env(safe-area-inset-bottom));
+  padding: 0 2px env(safe-area-inset-bottom);
+  background: rgba(255, 255, 255, 0.98);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border-top: 1px solid var(--line);
+}
+
+.bottom-link {
+  min-width: 0;
+  height: var(--nav-h);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 6px 2px;
+  border: none;
+  background: none;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1;
+  position: relative;
+}
+
+.bottom-link > span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bottom-link.is-active {
+  color: var(--brand);
+}
+
+.bottom-link.is-active::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 24%;
+  right: 24%;
+  height: 3px;
+  border-radius: 0 0 4px 4px;
+  background: var(--brand);
+}
+
+.bottom-link-icon {
+  position: relative;
+  display: inline-flex;
+}
+
+.bottom-link-icon .count-badge {
+  top: -6px;
+  right: -8px;
+}
+
+/* ---------- Desktop ---------- */
+
+@media (min-width: 1000px) {
+  .layout {
+    grid-template-columns: 224px minmax(0, 1fr);
+    gap: 22px;
+    padding: 20px var(--gutter) 34px;
+  }
+
+  .side-nav {
+    display: grid;
+    gap: 10px;
+    align-content: start;
+    position: sticky;
+    top: calc(var(--topbar-h) + 20px);
+  }
+
+  .app-shell {
+    padding-bottom: 0;
+  }
+
+  .bottom-nav {
+    display: none;
+  }
+}
+
+/* ---------- Welcome / hero card ---------- */
+
+.hero {
+  padding: 16px;
+  display: grid;
+  gap: 14px;
+}
+
+.hero-main {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.hero-main > .avatar {
+  flex: none;
+}
+
+.hero-text {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.hero-eyebrow {
+  margin: 0;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--brand);
+}
+
+.hero-name {
+  margin: 0;
+  font-size: 1.16rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.hero-nick {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.hero-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 7px;
+  min-width: 0;
+}
+
+.hero-tag {
+  max-width: 100%;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--brand-soft);
+  color: var(--brand-dark);
+  font-size: 11.5px;
+  font-weight: 650;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hero-tag-alt {
+  background: #eef2f6;
+  color: var(--ink-soft);
+}
+
+.hero-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.hero-stats div {
+  min-width: 0;
+  text-align: center;
+}
+
+.hero-stats dt {
+  margin: 0;
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.hero-stats dd {
+  margin: 2px 0 0;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+/* ---------- Stories (compact Facebook-style cards) ---------- */
+
+.stories-card {
+  padding: 14px 0 10px;
+  display: grid;
+  gap: 10px;
+  overflow: hidden;
+}
+
+.stories-head {
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.stories-head h2 {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.2;
+}
+
+.stories-sub {
+  margin: 2px 0 0;
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+.stories-head .btn {
+  flex: none;
+  white-space: nowrap;
+}
+
+.story-row {
+  display: flex;
+  gap: 9px;
+  align-items: stretch;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 2px 14px 6px;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.story-row::-webkit-scrollbar {
+  display: none;
+}
+
+.story-card {
+  position: relative;
+  flex: 0 0 116px;
+  width: 116px;
+  height: 186px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+  background: #eef2f6;
+  scroll-snap-align: start;
+  text-align: left;
+  display: block;
+  isolation: isolate;
+}
+
+.story-card.is-unseen {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 2px var(--brand-soft);
+}
+
+.story-card-media {
+  position: absolute;
+  inset: 0;
+  display: block;
+  background: var(--brand-dark);
+}
+
+.story-card-media img,
+.story-card-media video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.story-card-text {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  padding: 14px 10px 46px;
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 650;
+  line-height: 1.35;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  text-align: center;
+  justify-content: center;
+}
+
+.story-card-owner {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 20px 8px 8px;
+  background: linear-gradient(to top, rgba(6, 20, 12, 0.82), rgba(6, 20, 12, 0));
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.story-card-owner > .avatar {
+  flex: none;
+}
+
+.story-card-owner > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.story-card-count {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(6, 20, 12, 0.7);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+
+/* Create-story tile */
+
+.story-card-create {
+  background: #fff;
+  border-style: dashed;
+  border-color: var(--brand);
+  display: flex;
+  flex-direction: column;
+}
+
+.story-create-cover {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(150deg, var(--brand-soft), #eaf5ee);
+  min-height: 0;
+}
+
+.story-create-foot {
+  flex: none;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 0 6px;
+  background: #fff;
+  color: var(--brand-dark);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1;
+  min-width: 0;
+}
+
+.story-create-foot > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.story-create-plus {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--brand);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.stories-empty {
+  padding: 4px 14px 8px;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+/* ---------- Small screens ---------- */
+
+@media (max-width: 600px) {
+  :root {
+    --gutter: 12px;
+    --nav-h: 56px;
+  }
+
+  .topbar-search {
+    display: none;
+  }
+
+  .brand-text {
+    display: none;
+  }
+
+  .topbar-inner {
+    gap: 6px;
+    min-height: 54px;
+  }
+
+  .topbar-actions {
+    gap: 2px;
+  }
+
+  .topbar-actions .icon-btn {
+    width: 38px;
+    height: 38px;
+  }
+
+  .layout {
+    padding-top: 10px;
+  }
+
+  .hero {
+    padding: 14px;
+    gap: 12px;
+  }
+
+  .hero-main {
+    gap: 12px;
+  }
+
+  .hero-name {
+    font-size: 1.05rem;
+  }
+
+  .stories-head {
+    padding: 0 12px;
+  }
+
+  .story-row {
+    padding: 2px 12px 6px;
+    gap: 8px;
+  }
+
+  .story-card {
+    flex-basis: 104px;
+    width: 104px;
+    height: 172px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .story-row {
+    scroll-behavior: auto;
+  }
+}
