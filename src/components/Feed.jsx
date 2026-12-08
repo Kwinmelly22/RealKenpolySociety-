@@ -33,7 +33,7 @@ export default function Feed({ viewer, author = null, refreshToken = 0, onOpenPr
         const fresh = (data.items || []).map((item) => item.id).filter((id) => !seenRef.current.has(id));
         fresh.forEach((id) => seenRef.current.add(id));
         if (fresh.length) {
-          postJson('/feed/seen', { postIds: fresh }).catch(() => {});
+          postJson('/posts/seen', { postIds: fresh }).catch(() => {});
         }
       } catch (err) {
         setError(err.message);
