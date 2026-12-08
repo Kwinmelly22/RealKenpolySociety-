@@ -337,7 +337,11 @@ async function main() {
 
   const profile = await bode.request('/api/users/ada_nwosu');
   eq('profile lookup works', profile.status, 200);
-  ok('profile returns real stats', profile.data?.stats?.posts === 3 && profile.data.stats.comments === 1, JSON.stringify(profile.data?.stats));
+  ok(
+    'profile returns real stats',
+    profile.data?.stats?.posts === 3 && profile.data.stats.likes === 2 && profile.data.stats.comments === 2 && profile.data.stats.stories === 2,
+    JSON.stringify(profile.data?.stats),
+  );
   ok('profile is not flagged as mine for another student', profile.data?.isMe === false);
   ok('profile lists the student posts', profile.data?.posts?.length === 3);
 
