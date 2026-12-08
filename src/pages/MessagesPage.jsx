@@ -4,8 +4,8 @@ import Confirm from '../components/Confirm.jsx';
 import { get, postJson, remove } from '../lib/api.js';
 import { onLive, refreshBadges } from '../lib/live.js';
 import { timeAgo } from '../lib/format.js';
-import { SearchIcon, TrashIcon } from './icons.jsx';
-import { BackIcon } from './icons-extra.jsx';
+import { SearchIcon, TrashIcon } from '../components/icons.jsx';
+import { BackIcon } from '../components/icons-extra.jsx';
 
 function clock(value) {
   const date = new Date(value);
