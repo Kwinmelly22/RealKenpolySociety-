@@ -142,3 +142,11 @@ export function CheckIcon({ size = 18 }) {
     </svg>
   );
 }
+
+export function TextIcon({ size = 20 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" {...base} aria-hidden="true">
+      <path d="M5 6h14M5 11h9M5 16h14M5 21h7" />
+    </svg>
+  );
+}
