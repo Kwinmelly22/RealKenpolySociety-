@@ -621,9 +621,11 @@ async function main() {
     form: registerForm({ fullName: 'Temp Student', nickname: 'temp_student', department: 'Accountancy', level: 'ND1', pin: '4321', confirmPin: '4321' }),
   });
   eq('a third account registers for the deletion check', tempReg.status, 201);
-  const wrongDelete = await temp.request('/api/me', { method: 'DELETE', json: { pin: '0000', confirm: true } });
+  const wrongDelete = await temp.request('/api/me', { method: 'DELETE', json: { pin: '0000', confirm: 'DELETE' } });
   ok('account deletion requires the correct pin', wrongDelete.status === 400 || wrongDelete.status === 401, String(wrongDelete.status));
-  const deleted = await temp.request('/api/me', { method: 'DELETE', json: { pin: '4321', confirm: true } });
+  const noConfirmDelete = await temp.request('/api/me', { method: 'DELETE', json: { pin: '4321', confirm: true } });
+  eq('account deletion requires the DELETE confirmation', noConfirmDelete.status, 400);
+  const deleted = await temp.request('/api/me', { method: 'DELETE', json: { pin: '4321', confirm: 'DELETE' } });
   eq('a student can delete their own account', deleted.status, 200);
   const afterDelete = await temp.request('/api/auth/login', { method: 'POST', json: { nickname: 'temp_student', pin: '4321' } });
   eq('a deleted account cannot log in', afterDelete.status, 401);
