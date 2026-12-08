@@ -1,12 +1,13 @@
+import { PGlite } from '@electric-sql/pglite';
 import fs from 'node:fs';
 import path from 'node:path';
-import { PGlite } from '@electric-sql/pglite';
-import { LANDMARKS } from './data.js';
 
-const dataDir = process.env.DATA_DIR || path.join(process.cwd(), 'data');
-fs.mkdirSync(dataDir, { recursive: true });
+const DATA_DIR = process.env.PGLITE_DIR || process.env.DATA_DIR || path.join(process.cwd(), 'data');
+fs.mkdirSync(DATA_DIR, { recursive: true });
 
-export const db = new PGlite(path.join(dataDir, 'kenpoly'));
+export const OWNER_BIO = '👑 Owner of Real Kenpoly Society';
+
+export const db = new PGlite(DATA_DIR);
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users (
@@ -23,18 +24,21 @@ CREATE TABLE IF NOT EXISTS users (
 );
 
 CREATE TABLE IF NOT EXISTS sessions (
-  token_hash TEXT PRIMARY KEY,
+  id SERIAL PRIMARY KEY,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token_hash TEXT NOT NULL UNIQUE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   expires_at TIMESTAMPTZ NOT NULL
 );
+CREATE INDEX IF NOT EXISTS sessions_user_idx ON sessions (user_id);
 
 CREATE TABLE IF NOT EXISTS posts (
   id SERIAL PRIMARY KEY,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  content TEXT NOT NULL DEFAULT '',
+  body TEXT NOT NULL DEFAULT '',
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+CREATE INDEX IF NOT EXISTS posts_created_idx ON posts (created_at DESC);
 
 CREATE TABLE IF NOT EXISTS post_media (
   id SERIAL PRIMARY KEY,
@@ -43,8 +47,9 @@ CREATE TABLE IF NOT EXISTS post_media (
   url TEXT NOT NULL,
   position INTEGER NOT NULL DEFAULT 0
 );
+CREATE INDEX IF NOT EXISTS post_media_post_idx ON post_media (post_id);
 
-CREATE TABLE IF NOT EXISTS likes (
+CREATE TABLE IF NOT EXISTS post_likes (
   post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -58,17 +63,19 @@ CREATE TABLE IF NOT EXISTS comments (
   body TEXT NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+CREATE INDEX IF NOT EXISTS comments_post_idx ON comments (post_id);
 
 CREATE TABLE IF NOT EXISTS stories (
   id SERIAL PRIMARY KEY,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   kind TEXT NOT NULL,
-  image_url TEXT,
-  text TEXT,
-  background TEXT NOT NULL DEFAULT '#0b6b3a',
+  text TEXT NOT NULL DEFAULT '',
+  media_url TEXT,
+  background TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   expires_at TIMESTAMPTZ NOT NULL
 );
+CREATE INDEX IF NOT EXISTS stories_user_idx ON stories (user_id);
 
 CREATE TABLE IF NOT EXISTS story_views (
   story_id INTEGER NOT NULL REFERENCES stories(id) ON DELETE CASCADE,
@@ -76,51 +83,164 @@ CREATE TABLE IF NOT EXISTS story_views (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   PRIMARY KEY (story_id, user_id)
 );
-
-CREATE TABLE IF NOT EXISTS landmarks (
-  id SERIAL PRIMARY KEY,
-  name TEXT NOT NULL UNIQUE,
-  category TEXT NOT NULL,
-  description TEXT NOT NULL,
-  lat DOUBLE PRECISION NOT NULL,
-  lng DOUBLE PRECISION NOT NULL
-);
-
-CREATE INDEX IF NOT EXISTS posts_created_idx ON posts (created_at DESC, id DESC);
-CREATE INDEX IF NOT EXISTS posts_user_idx ON posts (user_id, created_at DESC);
-CREATE INDEX IF NOT EXISTS comments_post_idx ON comments (post_id, created_at DESC);
-CREATE INDEX IF NOT EXISTS post_media_post_idx ON post_media (post_id, position);
-CREATE INDEX IF NOT EXISTS stories_expiry_idx ON stories (expires_at);
 `;
 
-export async function initDb() {
+// Phase 2 additions. Every statement is idempotent so existing accounts and
+// records from Phase 1 are preserved while the schema grows.
+const PHASE2 = `
+ALTER TABLE users ADD COLUMN IF NOT EXISTS theme TEXT NOT NULL DEFAULT 'light';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS is_owner BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS last_seen_at TIMESTAMPTZ;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
+ALTER TABLE posts ADD COLUMN IF NOT EXISTS group_id INTEGER;
+ALTER TABLE comments ADD COLUMN IF NOT EXISTS parent_id INTEGER REFERENCES comments(id) ON DELETE CASCADE;
+ALTER TABLE stories ADD COLUMN IF NOT EXISTS video_url TEXT;
+
+CREATE TABLE IF NOT EXISTS follows (
+  follower_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  followee_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (follower_id, followee_id)
+);
+CREATE INDEX IF NOT EXISTS follows_followee_idx ON follows (followee_id);
+
+CREATE TABLE IF NOT EXISTS blocks (
+  blocker_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  blocked_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (blocker_id, blocked_id)
+);
+
+CREATE TABLE IF NOT EXISTS conversations (
+  id SERIAL PRIMARY KEY,
+  user_a INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  user_b INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  last_message_at TIMESTAMPTZ,
+  UNIQUE (user_a, user_b)
+);
+
+CREATE TABLE IF NOT EXISTS conversation_members (
+  conversation_id INTEGER NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  last_read_at TIMESTAMPTZ,
+  deleted_at TIMESTAMPTZ,
+  PRIMARY KEY (conversation_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS conversation_members_user_idx ON conversation_members (user_id);
+
+CREATE TABLE IF NOT EXISTS messages (
+  id SERIAL PRIMARY KEY,
+  conversation_id INTEGER NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+  sender_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  body TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS messages_conversation_idx ON messages (conversation_id, id);
+
+CREATE TABLE IF NOT EXISTS notifications (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  actor_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+  type TEXT NOT NULL,
+  target_key TEXT NOT NULL,
+  post_id INTEGER,
+  conversation_id INTEGER,
+  group_id INTEGER,
+  body TEXT NOT NULL DEFAULT '',
+  read_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS notifications_unique_idx ON notifications (user_id, type, target_key);
+CREATE INDEX IF NOT EXISTS notifications_user_idx ON notifications (user_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS dept_groups (
+  id SERIAL PRIMARY KEY,
+  department TEXT NOT NULL,
+  level TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (department, level)
+);
+
+CREATE TABLE IF NOT EXISTS group_members (
+  user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  group_id INTEGER NOT NULL REFERENCES dept_groups(id) ON DELETE CASCADE,
+  joined_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS group_members_group_idx ON group_members (group_id);
+
+CREATE TABLE IF NOT EXISTS group_announcements (
+  id SERIAL PRIMARY KEY,
+  group_id INTEGER NOT NULL REFERENCES dept_groups(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  body TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS group_announcements_group_idx ON group_announcements (group_id, created_at DESC);
+`;
+
+let ready = null;
+
+async function migrate() {
   await db.exec(SCHEMA);
-  for (const landmark of LANDMARKS) {
-    await db.query(
-      `INSERT INTO landmarks (name, category, description, lat, lng)
-       VALUES ($1, $2, $3, $4, $5)
-       ON CONFLICT (name) DO NOTHING`,
-      [landmark.name, landmark.category, landmark.description, landmark.lat, landmark.lng],
-    );
+  await db.exec(PHASE2);
+
+  // Resolve the platform owner once, without disturbing other accounts.
+  const ownerNickname = (process.env.OWNER_NICKNAME || '').trim().toLowerCase();
+  if (ownerNickname) {
+    await db.query('UPDATE users SET is_owner = false WHERE is_owner = true AND nickname_key <> $1', [ownerNickname]);
+    await db.query('UPDATE users SET is_owner = true WHERE nickname_key = $1', [ownerNickname]);
+  } else {
+    const existing = await db.query('SELECT id FROM users WHERE is_owner = true LIMIT 1');
+    if (!existing.rows.length) {
+      const oldest = await db.query(
+        'SELECT id FROM users WHERE deleted_at IS NULL ORDER BY id ASC LIMIT 1'
+      );
+      if (oldest.rows.length) {
+        await db.query('UPDATE users SET is_owner = true WHERE id = $1', [oldest.rows[0].id]);
+      }
+    }
   }
-  await db.query('DELETE FROM sessions WHERE expires_at < now()');
-  await db.query('DELETE FROM stories WHERE expires_at < now()');
+  await db.query(
+    `UPDATE users SET bio = $1 WHERE is_owner = true AND (bio IS NULL OR bio = '' OR bio NOT LIKE '👑%')`,
+    [OWNER_BIO]
+  );
+
+  // Backfill departmental groups for every existing student.
+  await db.query(
+    `INSERT INTO dept_groups (department, level)
+     SELECT DISTINCT department, level FROM users WHERE deleted_at IS NULL
+     ON CONFLICT (department, level) DO NOTHING`
+  );
+  await db.query(
+    `INSERT INTO group_members (user_id, group_id)
+     SELECT u.id, g.id FROM users u
+     JOIN dept_groups g ON g.department = u.department AND g.level = u.level
+     WHERE u.deleted_at IS NULL
+       AND NOT EXISTS (SELECT 1 FROM group_members m WHERE m.user_id = u.id)
+     ON CONFLICT (user_id) DO NOTHING`
+  );
+
+  // Housekeeping for expired stories and sessions.
+  await db.query('DELETE FROM stories WHERE expires_at <= now()');
+  await db.query('DELETE FROM sessions WHERE expires_at <= now()');
+}
+
+export function initDb() {
+  if (!ready) ready = migrate();
+  return ready;
 }
 
 export async function q(text, params = []) {
-  const result = await db.query(text, params);
-  return result.rows;
+  await initDb();
+  return db.query(text, params);
 }
 
 export async function one(text, params = []) {
-  const rows = await q(text, params);
-  return rows[0] || null;
+  const result = await q(text, params);
+  return result.rows[0] || null;
 }
 
 export async function closeDb() {
-  try {
-    await db.close();
-  } catch {
-    /* already closed */
-  }
+  await db.close();
 }
