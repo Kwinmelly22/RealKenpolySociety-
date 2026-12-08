@@ -130,54 +130,77 @@ export default function Stories({ user }) {
   return (
     <section className="card stories-card">
       <div className="stories-head">
-        <h2>Stories</h2>
-        <button type="button" className="link-btn" onClick={openCreate}>
-          <PlusIcon size={14} /> Add story
+        <div>
+          <h2>Stories</h2>
+          <p className="stories-sub">Photos, videos and text · visible for 24 hours</p>
+        </div>
+        <button type="button" className="btn btn-soft btn-sm" onClick={openCreate}>
+          <PlusIcon size={15} />
+          Add story
         </button>
       </div>
 
-      {error ? <p className="form-error">{error}</p> : null}
-
-      <div className="stories-rail">
-        <button type="button" className="story-tile story-add" onClick={openCreate}>
-          <span className="story-add-plus">
-            <PlusIcon size={18} />
+      <div className="story-row">
+        <button
+          type="button"
+          className="story-card story-card-create"
+          onClick={openCreate}
+          aria-label="Add a story"
+        >
+          <span className="story-create-cover">
+            <Avatar user={user} size={42} ring />
           </span>
-          <span className="story-add-label">Add story</span>
+          <span className="story-create-foot">
+            <span className="story-create-plus">
+              <PlusIcon size={12} />
+            </span>
+            <span>Add story</span>
+          </span>
         </button>
 
-        {loading ? <span className="empty-note">Loading stories…</span> : null}
+        {loading ? <span className="stories-empty">Loading stories…</span> : null}
 
-        {!loading && groups.length === 0 ? (
-          <span className="empty-note">No active stories yet. Yours will appear here for 24 hours.</span>
+        {!loading && error ? <span className="stories-empty">Stories are unavailable right now.</span> : null}
+
+        {!loading && !error && !groups.length ? (
+          <span className="stories-empty">No stories yet — yours can be the first.</span>
         ) : null}
 
         {groups.map((group, index) => {
-          const first = group.stories[0];
+          const first = group.stories?.[0];
+          if (!first) return null;
           const unseen = group.stories.some((story) => !story.seen);
+          const ownerName = group.isMine ? 'Your story' : group.user.fullName.split(' ')[0];
           return (
             <button
+              key={group.user.id || group.user.nickname}
               type="button"
-              key={group.user.id}
-              className={`story-tile ${unseen ? 'is-unseen' : ''}`.trim()}
+              className={`story-card ${unseen ? 'is-unseen' : ''}`.trim()}
               onClick={() => setViewerIndex(index)}
+              aria-label={`View ${group.isMine ? 'your' : `${group.user.fullName}'s`} story`}
             >
-              <span
-                className="story-thumb"
-                style={
-                  first.kind === 'text'
-                    ? { background: first.background || '#0b6b3a' }
-                    : undefined
-                }
-              >
-                {first.kind === 'photo' && first.mediaUrl ? <img src={first.mediaUrl} alt="" /> : null}
-                {first.kind === 'video' && first.videoUrl ? <video src={first.videoUrl} muted playsInline preload="metadata" /> : null}
-                {first.kind === 'text' ? <span className="story-thumb-text">{first.text?.slice(0, 40)}</span> : null}
+              <span className="story-card-media">
+                {first.kind === 'photo' && first.mediaUrl ? (
+                  <img src={first.mediaUrl} alt="" loading="lazy" />
+                ) : null}
+                {first.kind === 'video' && first.videoUrl ? (
+                  <video src={first.videoUrl} muted playsInline preload="metadata" />
+                ) : null}
+                {first.kind === 'text' ? (
+                  <span className="story-card-text" style={{ background: first.background || 'var(--brand)' }}>
+                    {first.text}
+                  </span>
+                ) : null}
               </span>
-              <span className="story-owner">
-                <Avatar user={group.user} size={26} />
+
+              {group.stories.length > 1 ? (
+                <span className="story-card-count">{group.stories.length}</span>
+              ) : null}
+
+              <span className="story-card-owner">
+                <Avatar user={group.user} size={24} />
                 <span>
-                  {group.isMine ? 'Your story' : group.user.fullName.split(' ')[0]}
+                  {ownerName}
                   {group.user.isOwner ? <CrownIcon size={11} /> : null}
                 </span>
               </span>
