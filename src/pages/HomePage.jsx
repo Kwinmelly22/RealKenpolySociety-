@@ -12,6 +12,12 @@ function greeting() {
   return 'Good evening';
 }
 
+const STAT_LABELS = [
+  { key: 'posts', label: 'Posts' },
+  { key: 'followers', label: 'Followers' },
+  { key: 'following', label: 'Following' },
+];
+
 export default function HomePage({ user, navigate }) {
   const [refreshToken, setRefreshToken] = useState(0);
   const [stats, setStats] = useState(null);
@@ -20,7 +26,7 @@ export default function HomePage({ user, navigate }) {
     let active = true;
     get(`/users/${encodeURIComponent(user.nickname)}`)
       .then((data) => {
-        if (active) setStats(data.stats);
+        if (active) setStats(data.stats || null);
       })
       .catch(() => {});
     return () => {
@@ -28,39 +34,35 @@ export default function HomePage({ user, navigate }) {
     };
   }, [user.nickname]);
 
-  const firstName = user.fullName.split(' ')[0];
+  // Only real counters returned by the API are rendered — no invented numbers.
+  const statCells = STAT_LABELS.filter(({ key }) => typeof stats?.[key] === 'number');
 
   return (
     <div className="page home-page">
-      <section className="card welcome-card">
-        <div className="welcome-main">
-          <Avatar user={user} size={56} ring />
-          <div className="welcome-text">
-            <h1>
-              {greeting()}, {firstName} 👋
-            </h1>
-            <p>
-              Welcome to Real Kenpoly Society — your {user.department} community at {user.level}.
-            </p>
+      <section className="card hero">
+        <div className="hero-main">
+          <Avatar user={user} size={62} ring />
+          <div className="hero-text">
+            <p className="hero-eyebrow">{greeting()}</p>
+            <h1 className="hero-name">{user.fullName}</h1>
+            <p className="hero-nick">@{user.nickname}</p>
+            <div className="hero-tags">
+              <span className="hero-tag">{user.department}</span>
+              <span className="hero-tag hero-tag-alt">{user.level}</span>
+            </div>
           </div>
         </div>
-        <div className="welcome-chips">
-          <span className="chip">@{user.nickname}</span>
-          <span className="chip">{user.level}</span>
-          {stats ? (
-            <span className="chip">
-              {stats.posts} post{stats.posts === 1 ? '' : 's'}
-            </span>
-          ) : null}
-          {stats ? (
-            <span className="chip">
-              {stats.likes} like{stats.likes === 1 ? '' : 's'} received
-            </span>
-          ) : null}
-          <button type="button" className="chip chip-action" onClick={() => navigate('/profile')}>
-            Your profile
-          </button>
-        </div>
+
+        {statCells.length ? (
+          <dl className="hero-stats">
+            {statCells.map(({ key, label }) => (
+              <div key={key}>
+                <dt>{label}</dt>
+                <dd>{stats[key]}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : null}
       </section>
 
       <Stories user={user} />
@@ -69,14 +71,14 @@ export default function HomePage({ user, navigate }) {
 
       <div className="section-head">
         <h2>Society feed</h2>
-        <span className="section-sub">Latest from students across campus</span>
+        <span className="section-sub">Posts from students in the society</span>
       </div>
 
       <Feed
         viewer={user}
         refreshToken={refreshToken}
         onOpenProfile={(nickname) => navigate(`/u/${encodeURIComponent(nickname)}`)}
-        emptyMessage="Share the first post with the society — a notice, a photo from campus, or a video."
+        emptyMessage="No posts yet. Share the first update with the society."
       />
     </div>
   );
