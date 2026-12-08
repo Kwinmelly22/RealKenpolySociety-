@@ -308,14 +308,48 @@ async function main() {
   ok('stories list includes the new story', stories.data?.groups?.[0]?.stories?.length === 1 && stories.data.groups[0].isMine === true);
 
   const imageStoryForm = new FormData();
-  imageStoryForm.append('image', new Blob([PNG], { type: 'image/png' }), 'story.png');
+  imageStoryForm.append('media', new Blob([PNG], { type: 'image/png' }), 'story.png');
+  imageStoryForm.set('kind', 'image');
   imageStoryForm.set('text', 'Photo story');
   const imageStory = await ada.request('/api/stories', { method: 'POST', form: imageStoryForm });
   eq('photo story is created', imageStory.status, 201);
-  ok('photo story stores the image', imageStory.data?.story?.kind === 'image');
+  ok('photo story stores the image', imageStory.data?.story?.kind === 'image' && String(imageStory.data?.story?.mediaUrl || '').startsWith('/uploads/'));
 
   const emptyStory = await ada.request('/api/stories', { method: 'POST', form: new FormData() });
   eq('empty story is rejected', emptyStory.status, 400);
+
+  const mixedForm = new FormData();
+  mixedForm.set('kind', 'text');
+  mixedForm.set('text', 'text plus media');
+  mixedForm.append('media', new Blob([PNG], { type: 'image/png' }), 'mixed.png');
+  const mixedStory = await ada.request('/api/stories', { method: 'POST', form: mixedForm });
+  eq('a story cannot mix text and media', mixedStory.status, 400);
+
+  const videoStoryForm = new FormData();
+  videoStoryForm.append(
+    'media',
+    new Blob([Buffer.from('00000018667479706d703432000000006d70343269736f6d', 'hex')], { type: 'video/mp4' }),
+    'story.mp4',
+  );
+  videoStoryForm.set('kind', 'video');
+  const videoStory = await ada.request('/api/stories', { method: 'POST', form: videoStoryForm });
+  ok('video story is created', videoStory.status === 201 && videoStory.data?.story?.kind === 'video');
+
+  const storyExpiry = new Date(stories.data.groups[0].stories[0].expiresAt).getTime() - Date.now();
+  ok('stories expire within 24 hours', storyExpiry > 23 * 3600 * 1000 && storyExpiry <= 24 * 3600 * 1000, String(storyExpiry));
+
+  const seen = await ada.request(`/api/stories/${story.data.story.id}/seen`, { method: 'POST', json: {} });
+  eq('a story can be marked as seen', seen.status, 200);
+
+  const deletedStory = await ada.request(`/api/stories/${videoStory.data.story.id}`, { method: 'DELETE' });
+  eq('a student can delete their own story', deletedStory.status, 200);
+  const storiesAfterDelete = await ada.request('/api/stories');
+  ok(
+    'deleted stories disappear from the story bar',
+    storiesAfterDelete.data?.groups?.[0]?.stories?.length === 2 &&
+      storiesAfterDelete.data.groups[0].stories.every((s) => s.kind !== 'video'),
+    String(storiesAfterDelete.data?.groups?.[0]?.stories?.length),
+  );
 
   /* ------------------------------------------------- second student */
   const bode = new Client('bode');
@@ -385,6 +419,214 @@ async function main() {
 
   const mediaAfterRestart = await fetch(`${BASE}${firstPhoto.url}`);
   eq('uploaded media survives a server restart', mediaAfterRestart.status, 200);
+
+  /* ------------------------------------------------- phase 2: follows and notifications */
+  const adaMe = await ada.request('/api/auth/me');
+  ok(
+    'the account exposes the owner flag and appearance preference',
+    typeof adaMe.data?.user?.isOwner === 'boolean' && typeof adaMe.data?.user?.theme === 'string',
+  );
+
+  const follow = await bode.request('/api/users/ada_nwosu/follow', { method: 'POST' });
+  ok('following a student stores the relationship', follow.data?.following === true && follow.data?.followers === 1, JSON.stringify(follow.data));
+  const followAgain = await bode.request('/api/users/ada_nwosu/follow', { method: 'POST' });
+  ok('duplicate follows do not double the count', followAgain.data?.followers === 1, JSON.stringify(followAgain.data));
+  const selfFollow = await ada.request('/api/users/ada_nwosu/follow', { method: 'POST' });
+  eq('a student cannot follow themselves', selfFollow.status, 400);
+
+  const followers = await ada.request('/api/users/ada_nwosu/followers');
+  ok('the followers list shows the real follower', followers.data?.users?.length === 1 && followers.data.users[0].nickname === 'bode_eze');
+  const followingList = await bode.request('/api/users/bode_eze/following');
+  ok('the following list shows the followed student', followingList.data?.users?.[0]?.nickname === 'ada_nwosu');
+
+  const notifList = await ada.request('/api/notifications');
+  ok(
+    'a follow creates a real notification for the followed student',
+    notifList.data?.items?.some((n) => n.type === 'follow' && n.actor?.nickname === 'bode_eze') === true,
+  );
+  ok('the notification counter counts unread items', notifList.data?.unread >= 1);
+  const adaBadges = await ada.request('/api/badges');
+  ok(
+    'the bell badge counts the unread notification',
+    adaBadges.data?.notifications >= 1 && adaBadges.data?.messages === 0,
+    JSON.stringify(adaBadges.data),
+  );
+
+  /* ------------------------------------------------- phase 2: private messaging */
+  const search = await bode.request('/api/chat/search?q=ada');
+  ok('chat search finds real students by nickname', search.data?.users?.some((u) => u.nickname === 'ada_nwosu') === true);
+
+  const conversation = await ada.request('/api/conversations', { method: 'POST', json: { nickname: 'bode_eze' } });
+  eq('a conversation is opened with a real student', conversation.status, 200);
+  const conversationId = conversation.data?.conversationId;
+  ok('the conversation returns an id and the partner', Number.isInteger(conversationId) && conversation.data?.user?.nickname === 'bode_eze');
+
+  const sent = await ada.request(`/api/conversations/${conversationId}/messages`, {
+    method: 'POST',
+    json: { body: 'Hi Bode, are you coming to the library?' },
+  });
+  eq('sending a message is stored', sent.status, 201);
+  ok('the sent message is marked as mine', sent.data?.message?.mine === true && typeof sent.data?.message?.body === 'string');
+
+  const bodeInbox = await bode.request('/api/conversations');
+  ok('the recipient sees the conversation with an unread count', bodeInbox.data?.conversations?.[0]?.unread === 1, JSON.stringify(bodeInbox.data));
+  const bodeBadges = await bode.request('/api/badges');
+  ok(
+    'the chat badge shows the unread message count',
+    bodeBadges.data?.messages === 1 && bodeBadges.data?.notifications >= 1,
+    JSON.stringify(bodeBadges.data),
+  );
+
+  const bodeThread = await bode.request(`/api/conversations/${conversationId}/messages`);
+  ok('the recipient reads the message history', bodeThread.data?.messages?.length === 1 && bodeThread.data.messages[0].mine === false);
+
+  const readResult = await bode.request(`/api/conversations/${conversationId}/read`, { method: 'POST', json: {} });
+  ok('reading the conversation clears the message badge', readResult.data?.messages === 0, JSON.stringify(readResult.data));
+
+  const adaThread = await ada.request(`/api/conversations/${conversationId}/messages`);
+  ok('the sender sees the read receipt', Boolean(adaThread.data?.messages?.[0]?.readAt));
+
+  const outsiderThread = await new Client('outsider').request(`/api/conversations/${conversationId}/messages`);
+  eq('private conversations require authentication', outsiderThread.status, 401);
+
+  const bodeDelete = await bode.request(`/api/conversations/${conversationId}`, { method: 'DELETE' });
+  ok('deleting a conversation removes it for that student', bodeDelete.data?.ok === true);
+  const bodeInboxAfter = await bode.request('/api/conversations');
+  ok('the deleted conversation is gone from that inbox', (bodeInboxAfter.data?.conversations || []).every((c) => c.id !== conversationId));
+  const adaInboxAfter = await ada.request('/api/conversations');
+  ok('the other student keeps their own copy', (adaInboxAfter.data?.conversations || []).some((c) => c.id === conversationId));
+
+  /* ------------------------------------------------- phase 2: blocking */
+  const blocked = await bode.request('/api/users/ada_nwosu/block', { method: 'POST' });
+  ok('blocking a student is stored', blocked.data?.blocked === true, JSON.stringify(blocked.data));
+  const blockedConversation = await bode.request('/api/conversations', { method: 'POST', json: { nickname: 'ada_nwosu' } });
+  eq('blocked students cannot start conversations', blockedConversation.status, 403);
+  const blockedFollow = await bode.request('/api/users/ada_nwosu/follow', { method: 'POST' });
+  eq('blocked students cannot follow each other', blockedFollow.status, 403);
+  const blockedList = await bode.request('/api/blocked');
+  ok('the blocked users list shows the blocked student', blockedList.data?.users?.some((u) => u.nickname === 'ada_nwosu') === true);
+  const unblocked = await bode.request('/api/users/ada_nwosu/block', { method: 'DELETE' });
+  ok('unblocking restores access', unblocked.data?.blocked === false, JSON.stringify(unblocked.data));
+  const followersAfterBlock = await ada.request('/api/users/ada_nwosu/followers');
+  ok('unblocking does not restore the previous follow', (followersAfterBlock.data?.users || []).every((u) => u.nickname !== 'bode_eze'));
+  const afterUnblock = await bode.request('/api/conversations', { method: 'POST', json: { nickname: 'ada_nwosu' } });
+  eq('messaging works again after unblocking', afterUnblock.status, 200);
+
+  /* ------------------------------------------------- phase 2: departmental groups */
+  const adaGroup = await ada.request('/api/groups/mine');
+  ok(
+    'the departmental group matches the registered department and level',
+    adaGroup.data?.group?.department === 'Computer Science' && adaGroup.data?.group?.level === 'ND2',
+    JSON.stringify(adaGroup.data?.group),
+  );
+  const bodeGroup = await bode.request('/api/groups/mine');
+  ok(
+    'a second student joins their own departmental group',
+    bodeGroup.data?.group?.department === 'Electrical/Electronic Engineering Technology' &&
+      bodeGroup.data?.group?.id !== adaGroup.data?.group?.id,
+  );
+  const crossGroupRead = await bode.request(`/api/groups/${adaGroup.data.group.id}/posts`);
+  eq('a student cannot read another departmental group', crossGroupRead.status, 403);
+
+  const groupPostForm = new FormData();
+  groupPostForm.set('content', 'ND2 Computer Science practical holds on Friday.');
+  const groupPost = await ada.request(`/api/groups/${adaGroup.data.group.id}/posts`, { method: 'POST', form: groupPostForm });
+  eq('group members can publish in their group', groupPost.status, 201);
+  const groupFeed = await ada.request(`/api/groups/${adaGroup.data.group.id}/posts`);
+  ok(
+    'the group feed shows the real group post',
+    groupFeed.data?.items?.length === 1 && String(groupFeed.data.items[0].body).includes('practical'),
+    JSON.stringify(groupFeed.data?.items?.length),
+  );
+
+  const crossGroupPostForm = new FormData();
+  crossGroupPostForm.set('content', 'not my group');
+  const crossGroupPost = await bode.request(`/api/groups/${adaGroup.data.group.id}/posts`, { method: 'POST', form: crossGroupPostForm });
+  eq('a student cannot post in another departmental group', crossGroupPost.status, 403);
+
+  const groupAnnouncement = await ada.request(`/api/groups/${adaGroup.data.group.id}/announcements`, {
+    method: 'POST',
+    json: { body: 'Group meeting after lectures.' },
+  });
+  eq('group announcements are published', groupAnnouncement.status, 201);
+  const groupMembers = await ada.request(`/api/groups/${adaGroup.data.group.id}/members`);
+  ok('the group member list shows real members', groupMembers.data?.members?.some((m) => m.nickname === 'ada_nwosu') === true);
+
+  /* ------------------------------------------------- phase 2: appearance, department change, pin */
+  const theme = await bode.request('/api/me/theme', { method: 'POST', json: { theme: 'dark' } });
+  ok('the theme preference is saved', theme.data?.theme === 'dark');
+  const badTheme = await bode.request('/api/me/theme', { method: 'POST', json: { theme: 'neon' } });
+  eq('unknown themes are rejected', badTheme.status, 400);
+  const bodeMe = await bode.request('/api/auth/me');
+  ok('the saved theme persists on the account', bodeMe.data?.user?.theme === 'dark');
+
+  const oldGroupId = bodeGroup.data.group.id;
+  const moved = await bode.request('/api/me', {
+    method: 'PATCH',
+    json: { department: 'Accountancy', level: 'HND2', confirm: true },
+  });
+  eq('a student can change department and level', moved.status, 200);
+  const movedGroup = await bode.request('/api/groups/mine');
+  ok(
+    'group membership follows the new department and level',
+    movedGroup.data?.group?.department === 'Accountancy' && movedGroup.data?.group?.level === 'HND2',
+    JSON.stringify(movedGroup.data?.group),
+  );
+  ok('the new departmental group is a different group', movedGroup.data?.group?.id !== oldGroupId);
+  const oldGroupAccess = await bode.request(`/api/groups/${oldGroupId}/posts`);
+  eq('the previous departmental group is no longer accessible', oldGroupAccess.status, 403);
+
+  const wrongPin = await bode.request('/api/me/pin', {
+    method: 'POST',
+    json: { currentPin: '0000', newPin: '2468', confirmPin: '2468' },
+  });
+  ok('changing the pin requires the current pin', wrongPin.status === 400 || wrongPin.status === 401, String(wrongPin.status));
+  const pinChange = await bode.request('/api/me/pin', {
+    method: 'POST',
+    json: { currentPin: '1357', newPin: '2468', confirmPin: '2468' },
+  });
+  eq('the pin can be changed with the current pin', pinChange.status, 200);
+  const pinMismatch = await bode.request('/api/me/pin', {
+    method: 'POST',
+    json: { currentPin: '2468', newPin: '1111', confirmPin: '2222' },
+  });
+  ok('a mismatched pin confirmation is rejected', pinMismatch.status === 400, String(pinMismatch.status));
+
+  /* ------------------------------------------------- phase 2: admin announcement */
+  const adaIsOwner = adaMe.data?.user?.isOwner === true;
+  const ownerAnnouncement = await ada.request('/api/admin/announcement', {
+    method: 'POST',
+    json: { body: 'Welcome to the new semester at Real Kenpoly Society.' },
+  });
+  eq('only the platform owner can publish announcements', ownerAnnouncement.status, adaIsOwner ? 201 : 403);
+  const bodeAnnouncement = await bode.request('/api/admin/announcement', {
+    method: 'POST',
+    json: { body: 'not allowed' },
+  });
+  eq('a normal student cannot publish platform announcements', bodeAnnouncement.status, 403);
+
+  /* ------------------------------------------------- phase 2: logout, pin login, deletion */
+  const bodeLogout = await bode.request('/api/auth/logout', { method: 'POST', json: {} });
+  eq('logging out ends the session', bodeLogout.status, 200);
+  const oldPinLogin = await bode.request('/api/auth/login', { method: 'POST', json: { nickname: 'bode_eze', pin: '1357' } });
+  eq('the old pin no longer works', oldPinLogin.status, 401);
+  const newPinLogin = await bode.request('/api/auth/login', { method: 'POST', json: { nickname: 'bode_eze', pin: '2468' } });
+  eq('the new pin logs the student back in', newPinLogin.status, 200);
+  const bodeThemeAfterLogin = await bode.request('/api/auth/me');
+  ok('the appearance preference survives logging back in', bodeThemeAfterLogin.data?.user?.theme === 'dark');
+
+  const temp = new Client('temp');
+  const tempReg = await temp.request('/api/auth/register', {
+    method: 'POST',
+    form: registerForm({ fullName: 'Temp Student', nickname: 'temp_student', department: 'Accountancy', level: 'ND1', pin: '4321', confirmPin: '4321' }),
+  });
+  eq('a third account registers for the deletion check', tempReg.status, 201);
+  const wrongDelete = await temp.request('/api/me', { method: 'DELETE', json: { pin: '0000', confirm: true } });
+  ok('account deletion requires the correct pin', wrongDelete.status === 400 || wrongDelete.status === 401, String(wrongDelete.status));
+  const deleted = await temp.request('/api/me', { method: 'DELETE', json: { pin: '4321', confirm: true } });
+  eq('a student can delete their own account', deleted.status, 200);
+  const afterDelete = await temp.request('/api/auth/login', { method: 'POST', json: { nickname: 'temp_student', pin: '4321' } });
+  eq('a deleted account cannot log in', afterDelete.status, 401);
 
   /* ------------------------------------------------- SPA + security headers */
   const shell = await fetch(`${BASE}/`);
