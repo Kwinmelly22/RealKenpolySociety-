@@ -201,4 +201,99 @@ export const LANDMARKS = [
   },
 ];
 
-export const LANDMARK_CATEGORIES = ['Campus', 'Market', 'Food', 'Transport', 'Health', 'Worship', 'Landmark'];
+export const LANDMARK_CATEGORIES = ['Campus', 'Market', 'Health', 'Transport', 'Worship', 'School', 'Landmark'];
+
+/**
+ * Verified places inside Bori town, Khana LGA, Rivers State.
+ * Every coordinate below was read from OpenStreetMap (ODbL) records for Bori,
+ * not estimated. Anything that could not be confirmed in the map data is left
+ * out rather than invented, and the owner can add verified places in-app.
+ * The Kira campus of the polytechnic is deliberately excluded: this map covers
+ * Bori only.
+ */
+export const LANDMARKS = [
+  {
+    name: 'Kenule Beeson Saro-Wiwa Polytechnic, Bori',
+    category: 'Campus',
+    description: 'Main polytechnic grounds in Bori town. Management Sciences and Engineering campuses sit within Bori.',
+    lat: 4.6745,
+    lng: 7.3668,
+  },
+  {
+    name: 'Environmental Building',
+    category: 'Campus',
+    description: 'Polytechnic teaching building recorded in OpenStreetMap inside Bori.',
+    lat: 4.6693885,
+    lng: 7.3693862,
+  },
+  {
+    name: 'Zonal Hospital, Bori',
+    category: 'Health',
+    description: 'Government zonal hospital serving Bori and Khana LGA.',
+    lat: 4.673022,
+    lng: 7.376511,
+  },
+  {
+    name: 'Primary Health Centre, Yeghe',
+    category: 'Health',
+    description: 'Community primary health centre in Yeghe, Bori.',
+    lat: 4.6919578,
+    lng: 7.3425058,
+  },
+  {
+    name: 'Nukpor Market Square',
+    category: 'Market',
+    description: 'Market square in Bori town.',
+    lat: 4.68607,
+    lng: 7.3445479,
+  },
+  {
+    name: 'Nugbee Market Square',
+    category: 'Market',
+    description: 'Market square along the Bori market road.',
+    lat: 4.6881095,
+    lng: 7.3442486,
+  },
+  {
+    name: 'Market Road',
+    category: 'Transport',
+    description: 'Main market road through Bori town centre.',
+    lat: 4.6847605,
+    lng: 7.344518,
+  },
+  {
+    name: 'Nugbe Town Hall',
+    category: 'Landmark',
+    description: 'Community town hall in Nugbe, Bori.',
+    lat: 4.6908494,
+    lng: 7.3435692,
+  },
+  {
+    name: 'St Johns Catholic Church, Yeghe',
+    category: 'Worship',
+    description: 'Catholic church in Yeghe, Bori.',
+    lat: 4.6905774,
+    lng: 7.3429999,
+  },
+  {
+    name: 'St Peter Anglican Church',
+    category: 'Worship',
+    description: 'Anglican church in Bori.',
+    lat: 4.6841432,
+    lng: 7.3464567,
+  },
+  {
+    name: 'New Apostolic Church',
+    category: 'Worship',
+    description: 'Church in Bori town.',
+    lat: 4.6840669,
+    lng: 7.3412206,
+  },
+  {
+    name: 'Bua-Yeghe Community Secondary School',
+    category: 'School',
+    description: 'Community secondary school in Bua-Yeghe, Bori.',
+    lat: 4.6811339,
+    lng: 7.3447914,
+  },
+];
