@@ -101,7 +101,7 @@ class Client {
     const setCookie = res.headers.getSetCookie?.() || [];
     for (const raw of setCookie) {
       const pair = raw.split(';')[0];
-      if (pair.startsWith('kps_session=')) {
+      if (pair.startsWith('rks_session=')) {
         this.cookie = pair.endsWith('=') ? '' : pair;
       }
     }
