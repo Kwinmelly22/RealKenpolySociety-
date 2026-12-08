@@ -4,6 +4,7 @@ import App from './App.jsx';
 import './styles.css';
 import './phase2.css';
 import './layout.css';
+import './phase3.css';
 
 createRoot(document.getElementById('root')).render(
   <React.StrictMode>
