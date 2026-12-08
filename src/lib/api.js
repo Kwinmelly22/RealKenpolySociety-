@@ -29,3 +29,5 @@ export const postForm = (path, formData, method = 'POST') =>
   request(path, { method, body: formData });
 
 export const remove = (path) => request(path, { method: 'DELETE' });
+
+export const patchForm = (path, formData) => request(path, { method: 'PATCH', body: formData });
