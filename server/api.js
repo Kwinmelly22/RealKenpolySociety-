@@ -477,12 +477,20 @@ api.get('/feed', async (req, res) => {
   const limit = Math.min(Math.max(Number.parseInt(str(req.query.limit) || '10', 10) || 10, 1), 20);
   const cursor = decodeCursor(req.query.cursor);
   const meId = req.user?.id || 0;
+  const authorNick = str(req.query.author).trim();
+  let authorId = null;
+  if (authorNick) {
+    const author = await one('SELECT id FROM users WHERE nickname_key = $1', [authorNick.toLowerCase()]);
+    if (!author) return res.json({ items: [], nextCursor: null });
+    authorId = author.id;
+  }
   const rows = await q(
     `${POST_SELECT}
      WHERE ($2::timestamptz IS NULL OR (p.created_at, p.id) < ($2::timestamptz, $3::int))
+       AND ($5::int IS NULL OR p.user_id = $5)
      ORDER BY p.created_at DESC, p.id DESC
      LIMIT $4`,
-    [meId, cursor?.ts ?? null, cursor?.id ?? null, limit + 1],
+    [meId, cursor?.ts ?? null, cursor?.id ?? null, limit + 1, authorId],
   );
   const hasMore = rows.length > limit;
   const page = hasMore ? rows.slice(0, limit) : rows;
