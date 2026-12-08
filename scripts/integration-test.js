@@ -305,7 +305,7 @@ async function main() {
   const story = await ada.request('/api/stories', { method: 'POST', form: storyForm });
   eq('text story is created', story.status, 201);
   const stories = await ada.request('/api/stories');
-  ok('stories list includes the new story', stories.data?.groups?.[0]?.stories?.length === 1 && stories.data.groups[0].isMe === true);
+  ok('stories list includes the new story', stories.data?.groups?.[0]?.stories?.length === 1 && stories.data.groups[0].isMine === true);
 
   const imageStoryForm = new FormData();
   imageStoryForm.append('image', new Blob([PNG], { type: 'image/png' }), 'story.png');
@@ -325,6 +325,7 @@ async function main() {
     department: 'Electrical/Electronic Engineering Technology',
     level: 'HND1',
     pin: '1357',
+    confirmPin: '1357',
   });
   const bodeReg = await bode.request('/api/auth/register', { method: 'POST', form: bodeForm });
   eq('second student registers', bodeReg.status, 201);
