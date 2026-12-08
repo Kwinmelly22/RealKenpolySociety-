@@ -576,11 +576,11 @@ async function main() {
   const oldGroupAccess = await bode.request(`/api/groups/${oldGroupId}/posts`);
   eq('the previous departmental group is no longer accessible', oldGroupAccess.status, 403);
 
-  const wrongPin = await bode.request('/api/me/pin', {
+  const badPinChange = await bode.request('/api/me/pin', {
     method: 'POST',
     json: { currentPin: '0000', newPin: '2468', confirmPin: '2468' },
   });
-  ok('changing the pin requires the current pin', wrongPin.status === 400 || wrongPin.status === 401, String(wrongPin.status));
+  ok('changing the pin requires the current pin', badPinChange.status === 400 || badPinChange.status === 401, String(badPinChange.status));
   const pinChange = await bode.request('/api/me/pin', {
     method: 'POST',
     json: { currentPin: '1357', newPin: '2468', confirmPin: '2468' },
