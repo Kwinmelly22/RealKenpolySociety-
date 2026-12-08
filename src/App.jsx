@@ -104,6 +104,7 @@ export default function App() {
   const profileMatch = path.match(/^\/u\/([^/]+)\/?$/);
   const threadMatch = path.match(/^\/messages\/(\d+)\/?$/);
   const postMatch = path.match(/^\/post\/(\d+)\/?$/);
+  const shareMatch = path.match(/^\/p\/([^/]+)\/?$/);
   let page = null;
 
   if (path === '/' || path === '') {
@@ -111,7 +112,7 @@ export default function App() {
   } else if (path === '/explore') {
     page = <ExplorePage user={user} meta={meta} navigate={navigate} />;
   } else if (path === '/map') {
-    page = <MapPage meta={meta} />;
+    page = <MapPage user={user} meta={meta} />;
   } else if (path === '/profile') {
     page = (
       <ProfilePage
@@ -152,6 +153,8 @@ export default function App() {
     page = <GroupPage user={user} navigate={navigate} />;
   } else if (postMatch) {
     page = <PostPage user={user} postId={Number(postMatch[1])} navigate={navigate} />;
+  } else if (shareMatch) {
+    page = <PostPage user={user} token={decodeURIComponent(shareMatch[1])} navigate={navigate} />;
   } else {
     page = (
       <div className="card empty-state">
