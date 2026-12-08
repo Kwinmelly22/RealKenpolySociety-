@@ -632,3 +632,93 @@ svg {
     scroll-behavior: auto;
   }
 }
+
+/* ---------- Component corrections layered over the legacy stylesheets ---------- */
+
+.side-nav .side-link-icon {
+  width: 34px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: inherit;
+  flex: none;
+}
+
+.field-wide {
+  grid-column: 1 / -1;
+  width: 100%;
+}
+
+.story-form {
+  display: grid;
+  gap: 12px;
+}
+
+.topbar-profile {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 9px 3px 3px;
+  border: none;
+  background: none;
+  border-radius: 999px;
+  color: inherit;
+  max-width: 160px;
+}
+
+.topbar-profile-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.84rem;
+  font-weight: 650;
+}
+
+@media (max-width: 600px) {
+  .topbar-profile {
+    padding: 2px;
+    max-width: none;
+  }
+
+  .topbar-profile-name {
+    display: none;
+  }
+}
+
+/* ---------- Dark theme surfaces for the shell elements ---------- */
+
+[data-theme='dark'] .topbar {
+  background: rgba(16, 23, 30, 0.96);
+}
+
+[data-theme='dark'] .bottom-nav {
+  background: rgba(16, 23, 30, 0.98);
+}
+
+[data-theme='dark'] .count-badge {
+  box-shadow: 0 0 0 2px #10171e;
+}
+
+[data-theme='dark'] .hero-tag-alt {
+  background: #1b2530;
+  color: var(--ink-soft);
+}
+
+[data-theme='dark'] .story-card {
+  background: #1b2530;
+}
+
+[data-theme='dark'] .story-card-create {
+  background: #141c25;
+}
+
+[data-theme='dark'] .story-create-cover {
+  background: linear-gradient(150deg, #10291b, #16232e);
+}
+
+[data-theme='dark'] .story-create-foot {
+  background: #141c25;
+  color: #86efac;
+}
